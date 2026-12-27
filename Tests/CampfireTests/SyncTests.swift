@@ -2,34 +2,6 @@ import Campfire
 import Foundation
 import Testing
 
-/// A tiny game: players add to a shared counter; the host refuses negatives.
-enum Counter: Game {
-    struct State: Codable, Sendable, Equatable {
-        var total = 0
-        var log: [String] = []
-    }
-    enum Action: Codable, Sendable { case add(Int) }
-    enum Event: Codable, Sendable { case added(Int, by: String) }
-
-    static func apply(_ event: Event, to state: inout State) {
-        switch event {
-        case let .added(n, by):
-            state.total += n
-            state.log.append("\(by)+\(n)")
-        }
-    }
-}
-
-@MainActor
-func makeHost() -> GameHost<Counter> {
-    GameHost(state: .init()) { player, action, _ in
-        switch action {
-        case let .add(n) where n < 0: .failure(.init("No negatives."))
-        case let .add(n): .success([.added(n, by: player.raw)])
-        }
-    }
-}
-
 @MainActor
 func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, MemoryChannel) {
     let (hostSide, playerSide) = MemoryChannel.pair()
@@ -43,7 +15,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
 @MainActor
 @Suite struct SyncTests {
     @Test func everyoneSeesTheSameState() {
-        let host = makeHost()
+        let host = Counter.host()
         let (a, _) = join(host, "a")
         let (b, _) = join(host, "b")
         a.send(.add(2))
@@ -56,7 +28,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
     }
 
     @Test func lateJoinerGetsASnapshot() {
-        let host = makeHost()
+        let host = Counter.host()
         let (a, _) = join(host, "a")
         a.send(.add(4))
         let (c, _) = join(host, "c")
@@ -65,7 +37,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
     }
 
     @Test func rejectedActionsChangeNothing() {
-        let host = makeHost()
+        let host = Counter.host()
         let (a, _) = join(host, "a")
         var reason: String?
         a.onRejected = { reason = $0 }
@@ -75,7 +47,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
     }
 
     @Test func reconnectingPlayerCatchesUp() {
-        let host = makeHost()
+        let host = Counter.host()
         let (a, aSide) = join(host, "a")
         let (b, _) = join(host, "b")
         a.send(.add(1))
@@ -94,7 +66,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
     }
 
     @Test func gapTriggersResync() throws {
-        let host = makeHost()
+        let host = Counter.host()
         let (a, _) = join(host, "a")
         let (spyHost, spyPlayer) = MemoryChannel.pair()
         // Feed `a` a skipped event by hand through a second channel.
@@ -113,7 +85,7 @@ func join(_ host: GameHost<Counter>, _ name: String) -> (GamePlayer<Counter>, Me
     }
 
     @Test func versionMismatchIsRefused() throws {
-        let host = makeHost()
+        let host = Counter.host()
         let (hostSide, playerSide) = MemoryChannel.pair()
         hostSide.start()
         host.attach(hostSide)

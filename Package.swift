@@ -7,15 +7,11 @@ let package = Package(
     products: [
         .library(name: "Campfire", targets: ["Campfire"]),
         .library(name: "CampfireLAN", targets: ["CampfireLAN"]),
-        .library(name: "CampfireRelay", targets: ["CampfireRelay"]),
-        .library(name: "CampfirePeer", targets: ["CampfirePeer"]),
     ],
     targets: [
         .target(name: "CampfireCore"),
         .target(name: "Campfire", dependencies: ["CampfireCore"]),
         .target(name: "CampfireLAN", dependencies: ["CampfireCore"]),
-        .target(name: "CampfireRelay", dependencies: ["CampfireCore"]),
-        .target(name: "CampfirePeer", dependencies: ["CampfireCore"]),
-        .testTarget(name: "CampfireTests", dependencies: ["Campfire", "CampfireCore"]),
+        .testTarget(name: "CampfireTests", dependencies: ["Campfire", "CampfireLAN"]),
     ]
 )

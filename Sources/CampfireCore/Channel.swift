@@ -8,6 +8,8 @@ public enum ChannelState: Equatable, Sendable {
     case ready
     /// Not through yet, or the other end went away. May recover on its own.
     case waiting(String)
+    /// The other end turned down our key (wrong room code). Retrying won't help.
+    case refused(String)
     case failed(String)
     case cancelled
 }
@@ -22,6 +24,14 @@ public protocol Channel: AnyObject {
     func cancel()
     /// Sends one message. Dropped if the channel isn't up.
     func send(_ message: Data)
+}
+
+public extension Channel {
+    /// Sends a value as one JSON message.
+    func send(json value: some Encodable) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        send(data)
+    }
 }
 
 /// Two channels wired to each other in memory. For tests, and for a host that

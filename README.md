@@ -4,7 +4,8 @@ Swift networking for party games where one Mac hosts and everyone plays on
 their iPhone. The host holds the one true game state; phones send actions and
 stay in sync, even when they drop off and come back.
 
-**Status: early.** The sync layer works and is tested. The transports are next.
+**Status: early.** Game sync and local Wi-Fi work and are tested. The relay and
+no-router transports are next.
 
 ## How it works
 
@@ -21,9 +22,9 @@ stay in sync, even when they drop off and come back.
 
 | Module | Reaches | Status |
 | --- | --- | --- |
-| `CampfireLAN` | Phones on the same Wi-Fi (Bonjour) | planned |
-| `CampfireRelay` | Phones anywhere, through a relay (`relay/`) | planned |
-| `CampfirePeer` | Phones nearby with no router (MultipeerConnectivity, up to 8) | planned |
+| `CampfireLAN` | Phones on the same Wi-Fi (Bonjour, TLS) | done |
+| Relay | Phones anywhere, through a relay (`relay/`) | planned |
+| Peer-to-peer | Phones nearby with no router (MultipeerConnectivity, up to 8) | planned |
 | `MemoryChannel` | Same process: tests, or a host who also plays | done |
 
 ## Use it
@@ -51,27 +52,62 @@ enum Counter: Game {
 }
 ```
 
-On the Mac:
+On the Mac, open a room and host it on the local network:
 
 ```swift
+import Campfire
+import CampfireLAN
+
+let room = Room.fresh(name: "Grey's Mac")   // show room.code, or a QR of room.link(scheme:)
+let service = LANService(game: "counter")
+
 let host = GameHost<Counter>(state: .init()) { player, action, state in
     switch action {
     case let .add(n) where n < 0: .failure(.init("No negatives."))
     case let .add(n): .success([.added(n)])
     }
 }
-host.attach(channel)          // once per incoming connection
+let listener = LANListener(room: room, service: service)
+listener.onChannel = { host.attach($0) }
+listener.start()
+
 host.emit([.added(10)])       // events the host causes on its own
 ```
 
-On each phone:
+On each phone, find the room, type its code, and play:
 
 ```swift
+let browser = LANBrowser(service: service)
+browser.onChange = { names in showRooms(names) }
+browser.start()
+
+let room = Room(name: pickedName, code: typedCode)
 let me = GamePlayer<Counter>(id: PlayerID(deviceID))
 me.onChange = { state in render(state) }
-me.connect(channel)
+me.onLink = { link in showStatus(link) }    // .connecting, .online, .refused("Wrong room code.")
+me.connect(redialing: { LANChannel.dial(room, service: service) })
 me.send(.add(2))
 ```
+
+The player redials on its own when the phone wakes up or Wi-Fi blips, and
+catches up from a snapshot.
+
+### iOS setup
+
+Local networking needs two keys in the app's Info.plist, or iOS blocks it:
+
+```xml
+<key>NSBonjourServices</key>
+<array><string>_campfire._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key>
+<string>Finds and joins games hosted on this Wi-Fi.</string>
+```
+
+### Room codes
+
+A room's 6-character code is its only secret: every connection is encrypted
+with a key derived from it, and a wrong code is refused. Codes are short so
+people can type them, which suits a living room but not anything sensitive.
 
 ## Develop
 
@@ -79,7 +115,8 @@ me.send(.add(2))
 swift test
 ```
 
-Requires Swift 6.2, macOS 14 or iOS 17.
+Requires Swift 6.2, macOS 14 or iOS 17. The network tests use loopback, so they
+need no local network permission.
 
 ## License
 

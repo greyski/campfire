@@ -1,4 +1,3 @@
-import CampfireCore
 import Foundation
 
 /// The authority. Holds the one true state, turns actions into events, numbers
@@ -16,7 +15,7 @@ public final class GameHost<G: Game> {
     public private(set) var state: G.State
     /// The number of the newest event; 0 before any.
     public private(set) var seq = 0
-    public var players: [PlayerID] { Array(seats.values.compactMap(\.player)) }
+    public var players: [PlayerID] { seats.values.compactMap(\.player) }
     public var onJoin: (@MainActor (PlayerID) -> Void)?
     public var onLeave: (@MainActor (PlayerID) -> Void)?
 
@@ -41,7 +40,7 @@ public final class GameHost<G: Game> {
         channel.onState = { [weak self] s in
             switch s {
             case .ready, .connecting: break
-            case .waiting, .failed, .cancelled: self?.detach(key)
+            case .waiting, .refused, .failed, .cancelled: self?.detach(key)
             }
         }
         if !channel.isReady { channel.start() }
@@ -67,8 +66,7 @@ public final class GameHost<G: Game> {
         switch msg {
         case let .hello(version, player, _):
             guard version == Wire.version else {
-                send(.refused("Host speaks version \(Wire.version), player speaks \(version)."), to: seat.channel)
-                return
+                return reply(.refused("Host speaks version \(Wire.version), player speaks \(version)."), to: seat)
             }
             // A player back on a new connection replaces their old one.
             for (k, s) in seats where k != key && s.player == player {
@@ -77,27 +75,25 @@ public final class GameHost<G: Game> {
             }
             let rejoin = seat.player == player
             seats[key]?.player = player
-            send(.snapshot(seq: seq, state: state), to: seat.channel)
+            reply(.snapshot(seq: seq, state: state), to: seat)
             if !rejoin { onJoin?(player) }
         case .resync:
             guard seat.player != nil else { return }
-            send(.snapshot(seq: seq, state: state), to: seat.channel)
+            reply(.snapshot(seq: seq, state: state), to: seat)
         case let .action(action):
             guard let player = seat.player else { return }
             switch rules(player, action, state) {
             case let .success(events): emit(events)
-            case let .failure(r): send(.rejected(r.reason), to: seat.channel)
+            case let .failure(r): reply(.rejected(r.reason), to: seat)
             }
         }
     }
 
     private func broadcast(_ msg: Wire.ToPlayer<G>) {
-        guard let data = try? JSONEncoder().encode(msg) else { return }
-        for seat in seats.values where seat.player != nil { seat.channel.send(data) }
+        for seat in seats.values where seat.player != nil { reply(msg, to: seat) }
     }
 
-    private func send(_ msg: Wire.ToPlayer<G>, to channel: any Channel) {
-        guard let data = try? JSONEncoder().encode(msg) else { return }
-        channel.send(data)
+    private func reply(_ msg: Wire.ToPlayer<G>, to seat: Seat) {
+        seat.channel.send(json: msg)
     }
 }
