@@ -2,6 +2,9 @@ import CampfireCore
 import CryptoKit
 import Foundation
 
+/// The shared relay. Anyone can run their own; see relay/README.md.
+public let defaultRelay = URL(string: "wss://campfire.kingween.com")!
+
 public enum RelayRole: String, Sendable {
     case host, player
     var other: RelayRole { self == .host ? .player : .host }

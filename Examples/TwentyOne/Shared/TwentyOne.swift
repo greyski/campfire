@@ -1,4 +1,5 @@
 import Campfire
+import CampfireRelay
 import Foundation
 
 /// 21 against the house, with standard dealer rules: one card up and one face
@@ -6,8 +7,12 @@ import Foundation
 /// on all 17s. The host is the dealer and the only one holding the deck.
 enum TwentyOne: Game {
     static let service = "twentyone"
-    /// The relay for players off the local network, from the `-RelayURL` launch argument. Nil turns it off.
-    static var relay: URL? { UserDefaults.standard.string(forKey: "RelayURL").flatMap(URL.init(string:)) }
+    /// The relay for players off the local network: the shared one unless the
+    /// `-RelayURL` launch argument names another, or `off`.
+    static var relay: URL? {
+        guard let arg = UserDefaults.standard.string(forKey: "RelayURL") else { return CampfireRelay.defaultRelay }
+        return arg == "off" ? nil : URL(string: arg)
+    }
 
     struct Card: Codable, Hashable, Sendable {
         var rank: Int   // 1 (ace) through 13 (king)

@@ -23,7 +23,7 @@ public final class RelayHost {
     private let socket: RelaySocket
     private var peers: [Data: Peer] = [:]
 
-    public init(room: Room, relay: URL) {
+    public init(room: Room, relay: URL = defaultRelay) {
         keys = RelayKeys(room)
         socket = RelaySocket(relay: relay, room: keys.room, role: .host)
         socket.onEvent = { [weak self] in self?.handle($0) }

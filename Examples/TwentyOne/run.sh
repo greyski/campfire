@@ -6,10 +6,13 @@ set -euo pipefail
 cd "${0:A:h}"
 
 count=${1:-3}
-code=K7PX3M
+# A fresh code each run, so runs never share a room on the shared relay.
+alphabet=ABCDEFGHJKMNPQRSTUVWXYZ23456789
+code=$(for _ in {1..6}; do printf '%s' "${alphabet:$((RANDOM % 31)):1}"; done)
 room="21 Table"
 names=(Ann Ben Cat Dot Eve Fay)
-# RELAY=ws://127.0.0.1:8787 also opens the room on a relay (run `npx wrangler dev --local` in relay/).
+# The room also opens on the shared relay; RELAY=ws://127.0.0.1:8787 uses a local one
+# (`npx wrangler dev --local` in relay/), RELAY=off turns it off.
 # REMOTE=1 makes the simulators join by code through the relay instead of the local network.
 relay_args=(${RELAY:+-RelayURL} ${RELAY:+$RELAY})
 build=build

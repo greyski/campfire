@@ -2,7 +2,9 @@ name = "campfire-relay"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
-# Served on campfire-relay.<account>.workers.dev. Add a `routes` entry to use your own domain.
+# Self-hosting: change or remove this route; without it the Worker is served on
+# campfire-relay.<account>.workers.dev.
+routes = [{ pattern = "campfire.kingween.com", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "ROOMS"

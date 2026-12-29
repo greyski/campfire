@@ -15,7 +15,7 @@ public final class RelayChannel: Channel {
 
     /// Only the room code matters here: the relay room comes from the code, so
     /// players far away can join without knowing the room's name.
-    public static func dial(_ room: Room, relay: URL) -> RelayChannel {
+    public static func dial(_ room: Room, relay: URL = defaultRelay) -> RelayChannel {
         RelayChannel(keys: RelayKeys(room), relay: relay)
     }
 
