@@ -46,17 +46,20 @@ struct JoinView: View {
 }
 
 struct TableView: View {
-    let seat: PlayerSeat
+    @Bindable var seat: PlayerSeat
 
     var body: some View {
         VStack(spacing: 18) {
             LinkBar(link: seat.link, room: seat.room?.name ?? "", leave: seat.leave)
             if let state = seat.state {
-                HandView(title: "Dealer", cards: state.dealer)
+                DealerHand(state: state)
                 MyHand(state: state, me: seat.me)
                 Others(state: state, myID: seat.me?.id)
             }
             Spacer(minLength: 0)
+            if seat.state?.phase == .done {
+                Text("Hand over. Next deal coming up…").foregroundStyle(.white.opacity(0.8))
+            }
             if let notice = seat.notice {
                 Text(notice).foregroundStyle(.yellow)
             }
@@ -65,7 +68,10 @@ struct TableView: View {
                 Button("Stand", action: seat.stand).buttonStyle(.bordered).tint(.white)
             }
             .controlSize(.large)
-            .disabled(!seat.canPlay)
+            .disabled(!seat.canPlay || seat.autoPlay)
+            Toggle("Auto-play", isOn: $seat.autoPlay)
+                .foregroundStyle(.white)
+                .fixedSize()
         }
         .padding()
         .background(Color.felt)
@@ -111,18 +117,13 @@ private struct MyHand: View {
 
     var body: some View {
         if let me, me.inRound {
-            HandView(title: "You", cards: me.hand, note: note(me))
+            HandView(title: "You", cards: me.hand, note: TwentyOne.status(of: me, in: state))
                 .padding(12)
                 .background(.black.opacity(0.2), in: .rect(cornerRadius: 10))
         } else {
-            Text(state.phase == .playing ? "You're in next round." : "Waiting for the dealer…")
+            Text(state.phase == .playing ? "You're in the next hand." : "Waiting for the dealer…")
                 .foregroundStyle(.white.opacity(0.8))
         }
-    }
-
-    private func note(_ me: TwentyOne.Seat) -> String? {
-        if state.phase == .done { return TwentyOne.outcome(me.hand, dealer: state.dealer).rawValue }
-        return TwentyOne.total(me.hand) > 21 ? "Bust" : nil
     }
 }
 
@@ -136,7 +137,10 @@ private struct Others: View {
                 Text(other.name)
                 Spacer()
                 Text(other.hand.map { $0.label + $0.symbol }.joined(separator: " "))
-                Text("\(TwentyOne.total(other.hand))").monospacedDigit().bold()
+                Text(TwentyOne.totalLabel(other.hand)).monospacedDigit().bold()
+                Text(TwentyOne.status(of: other, in: state) ?? "")
+                    .foregroundStyle(.yellow).bold()
+                    .frame(width: 58, alignment: .trailing)
             }
             .font(.subheadline)
             .foregroundStyle(.white)

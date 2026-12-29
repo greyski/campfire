@@ -118,6 +118,13 @@ dealer and holds the deck; each iPhone (or simulator) is a player.
 Examples/TwentyOne/run.sh 3   # host on this Mac + 3 simulators, all seated
 ```
 
+Everyone plays against the dealer, all at once. The dealer follows standard
+rules: one card up and a hole card that never leaves the Mac until it's flipped,
+a peek for blackjack behind an ace or ten, then draw to 17 and stand on all 17s.
+The host auto-deals; the first simulator is yours and the rest play basic
+strategy on their own (`AUTO_ALL=1` makes them all auto-play). Rule tests:
+`xcodebuild test -scheme TwentyOneTests` in `Examples/TwentyOne`.
+
 Needs [XcodeGen](https://github.com/yonaskolb/XcodeGen). The first run asks to
 allow local network access for the host app.
 

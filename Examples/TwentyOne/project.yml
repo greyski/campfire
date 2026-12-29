@@ -60,3 +60,22 @@ targets:
         PRODUCT_NAME: "21"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  TwentyOneTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared]
+    dependencies:
+      - package: Campfire
+        product: Campfire
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.greyski.campfire.twentyone.tests
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+schemes:
+  TwentyOneTests:
+    build:
+      targets:
+        TwentyOneTests: all
+    test:
+      targets: [TwentyOneTests]

@@ -23,10 +23,15 @@ final class HostTable {
     private(set) var state = TwentyOne.State()
     private(set) var connected: Set<String> = []
     private(set) var listening = "Starting…"
+    /// Deals the next round a few seconds after the last one ends. `-AutoDeal YES` turns it on at launch.
+    var autoDeal = UserDefaults.standard.bool(forKey: "AutoDeal") {
+        didSet { scheduleDeal() }
+    }
 
     @ObservationIgnored private let house = House()
     @ObservationIgnored private var host: GameHost<TwentyOne>!
     @ObservationIgnored private var listener: LANListener!
+    @ObservationIgnored private var nextDeal: Task<Void, Never>?
 
     /// `-RoomName` and `-RoomCode` launch arguments fix the room, for scripted runs.
     init() {
@@ -40,8 +45,14 @@ final class HostTable {
 
     func open() {
         guard listener == nil else { return }
-        host.onChange = { [weak self] in self?.state = $0 }
-        host.onJoin = { [weak self] in self?.connected.insert($0.raw) }
+        host.onChange = { [weak self] in
+            self?.state = $0
+            self?.scheduleDeal()
+        }
+        host.onJoin = { [weak self] in
+            self?.connected.insert($0.raw)
+            self?.scheduleDeal()
+        }
         host.onLeave = { [weak self] p in
             guard let self else { return }
             connected.remove(p.raw)
@@ -60,7 +71,20 @@ final class HostTable {
         listener.start()
     }
 
-    var canDeal: Bool { state.phase != .playing && !state.seats.isEmpty }
+    var canDeal: Bool { state.phase != .playing && state.seats.contains { connected.contains($0.id) } }
 
-    func deal() { host.emit(house.deal(host.state)) }
+    func deal() {
+        nextDeal?.cancel()
+        host.emit(house.deal(host.state, connected: host.players))
+    }
+
+    private func scheduleDeal() {
+        nextDeal?.cancel()
+        guard autoDeal, canDeal else { return }
+        nextDeal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard let self, !Task.isCancelled, autoDeal, canDeal else { return }
+            deal()
+        }
+    }
 }

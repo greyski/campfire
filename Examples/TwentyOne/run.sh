@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Builds the 21 demo, opens the host on this Mac, and seats one player per
-# simulator. Usage: ./run.sh [player count, default 3]
+# Builds the 21 demo, opens the host on this Mac (auto-dealing), and seats one
+# player per simulator. The first player is yours; the rest play basic strategy
+# on their own (AUTO_ALL=1 makes everyone auto-play). Usage: ./run.sh [count, default 3]
 set -euo pipefail
 cd "${0:A:h}"
 
@@ -17,7 +18,7 @@ xcodebuild -project TwentyOne.xcodeproj -scheme TwentyOnePlayer -configuration D
   -derivedDataPath $build -destination 'generic/platform=iOS Simulator' -quiet build
 
 pkill -f "21 Host.app/Contents/MacOS" || true
-open -n "$build/Build/Products/Debug/21 Host.app" --args -RoomName "$room" -RoomCode $code
+open -n "$build/Build/Products/Debug/21 Host.app" --args -RoomName "$room" -RoomCode $code -AutoDeal YES
 
 app="$build/Build/Products/Debug-iphonesimulator/21.app"
 bundle=io.github.greyski.campfire.twentyone.player
@@ -30,7 +31,8 @@ for i in {1..${#sims}}; do
   xcrun simctl bootstatus $udid -b >/dev/null
   xcrun simctl install $udid "$app"
   xcrun simctl terminate $udid $bundle 2>/dev/null || true
-  xcrun simctl launch $udid $bundle -PlayerName ${names[$i]} -JoinRoom "$room" -JoinCode $code >/dev/null
+  auto=$([[ $i -eq 1 && -z "${AUTO_ALL:-}" ]] && echo NO || echo YES)
+  xcrun simctl launch $udid $bundle -PlayerName ${names[$i]} -JoinRoom "$room" -JoinCode $code -AutoPlay $auto >/dev/null
   echo "Seated ${names[$i]} on $udid"
 done
 echo "Room \"$room\", code $code"

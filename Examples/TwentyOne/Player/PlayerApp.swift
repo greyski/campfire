@@ -33,10 +33,15 @@ final class PlayerSeat {
     private(set) var notice: String?
     /// `-PlayerName` presets it; `-JoinRoom` with `-JoinCode` joins on launch. For scripted runs.
     var name = UserDefaults.standard.string(forKey: "PlayerName") ?? ""
+    /// Plays basic strategy on its own, for filling a table. `-AutoPlay YES` turns it on at launch.
+    var autoPlay = UserDefaults.standard.bool(forKey: "AutoPlay") {
+        didSet { scheduleMove() }
+    }
 
     @ObservationIgnored private let service = LANService(game: TwentyOne.service)
     @ObservationIgnored private let browser: LANBrowser
     @ObservationIgnored private let player: GamePlayer<TwentyOne>
+    @ObservationIgnored private var nextMove: Task<Void, Never>?
 
     init() {
         browser = LANBrowser(service: service)
@@ -44,7 +49,10 @@ final class PlayerSeat {
         player = GamePlayer(id: PlayerID(id))
         browser.onChange = { [weak self] in self?.rooms = $0 }
         browser.onProblem = { [weak self] in self?.notice = $0 }
-        player.onChange = { [weak self] in self?.state = $0 }
+        player.onChange = { [weak self] in
+            self?.state = $0
+            self?.scheduleMove()
+        }
         player.onRejected = { [weak self] in self?.notice = $0 }
         player.onLink = { [weak self] link in
             guard let self else { return }
@@ -81,4 +89,16 @@ final class PlayerSeat {
 
     func hit() { notice = nil; player.send(.hit) }
     func stand() { notice = nil; player.send(.stand) }
+
+    /// Thinks for a moment like a person would, then hits or stands by basic strategy.
+    private func scheduleMove() {
+        nextMove?.cancel()
+        guard autoPlay, canPlay else { return }
+        nextMove = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(.random(in: 900...1800)))
+            guard let self, !Task.isCancelled, autoPlay, canPlay,
+                  let me, let up = state?.dealer.first else { return }
+            TwentyOne.shouldHit(me.hand, dealerUp: up) ? hit() : stand()
+        }
+    }
 }
