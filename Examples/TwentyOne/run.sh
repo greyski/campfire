@@ -9,6 +9,9 @@ count=${1:-3}
 code=K7PX3M
 room="21 Table"
 names=(Ann Ben Cat Dot Eve Fay)
+# RELAY=ws://127.0.0.1:8787 also opens the room on a relay (run `npx wrangler dev --local` in relay/).
+# REMOTE=1 makes the simulators join by code through the relay instead of the local network.
+relay_args=(${RELAY:+-RelayURL} ${RELAY:+$RELAY})
 build=build
 
 xcodegen generate --quiet
@@ -18,7 +21,7 @@ xcodebuild -project TwentyOne.xcodeproj -scheme TwentyOnePlayer -configuration D
   -derivedDataPath $build -destination 'generic/platform=iOS Simulator' -quiet build
 
 pkill -f "21 Host.app/Contents/MacOS" || true
-open -n "$build/Build/Products/Debug/21 Host.app" --args -RoomName "$room" -RoomCode $code -AutoDeal YES
+open -n "$build/Build/Products/Debug/21 Host.app" --args -RoomName "$room" -RoomCode $code -AutoDeal YES $relay_args
 
 app="$build/Build/Products/Debug-iphonesimulator/21.app"
 bundle=io.github.greyski.campfire.twentyone.player
@@ -32,7 +35,8 @@ for i in {1..${#sims}}; do
   xcrun simctl install $udid "$app"
   xcrun simctl terminate $udid $bundle 2>/dev/null || true
   auto=$([[ $i -eq 1 && -z "${AUTO_ALL:-}" ]] && echo NO || echo YES)
-  xcrun simctl launch $udid $bundle -PlayerName ${names[$i]} -JoinRoom "$room" -JoinCode $code -AutoPlay $auto >/dev/null
+  join=(-JoinRoom "$room"); [[ -n "${REMOTE:-}" ]] && join=()
+  xcrun simctl launch $udid $bundle -PlayerName ${names[$i]} $join -JoinCode $code -AutoPlay $auto $relay_args >/dev/null
   echo "Seated ${names[$i]} on $udid"
 done
 echo "Room \"$room\", code $code"

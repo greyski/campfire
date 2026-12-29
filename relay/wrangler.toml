@@ -1,0 +1,24 @@
+name = "campfire-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Served on campfire-relay.<account>.workers.dev. Add a `routes` entry to use your own domain.
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# SQLite-backed, which the free plan requires. Rooms store nothing either way.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# Connection attempts per client IP. Approximate and per Cloudflare location.
+# namespace_id must be unique within the account.
+[[ratelimits]]
+name = "CONNECTS"
+namespace_id = "7302"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60

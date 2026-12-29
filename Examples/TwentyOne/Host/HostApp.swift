@@ -1,5 +1,6 @@
 import Campfire
 import CampfireLAN
+import CampfireRelay
 import SwiftUI
 
 @main
@@ -23,6 +24,7 @@ final class HostTable {
     private(set) var state = TwentyOne.State()
     private(set) var connected: Set<String> = []
     private(set) var listening = "Starting…"
+    private(set) var relayStatus: String?
     /// Deals the next round a few seconds after the last one ends. `-AutoDeal YES` turns it on at launch.
     var autoDeal = UserDefaults.standard.bool(forKey: "AutoDeal") {
         didSet { scheduleDeal() }
@@ -31,6 +33,7 @@ final class HostTable {
     @ObservationIgnored private let house = House()
     @ObservationIgnored private var host: GameHost<TwentyOne>!
     @ObservationIgnored private var listener: LANListener!
+    @ObservationIgnored private var relayHost: RelayHost?
     @ObservationIgnored private var nextDeal: Task<Void, Never>?
 
     /// `-RoomName` and `-RoomCode` launch arguments fix the room, for scripted runs.
@@ -69,6 +72,23 @@ final class HostTable {
             }
         }
         listener.start()
+        if let relay = TwentyOne.relay { openRelay(relay) }
+    }
+
+    private func openRelay(_ relay: URL) {
+        let r = RelayHost(room: room, relay: relay)
+        r.onChannel = { [weak self] in self?.host.attach($0) }
+        r.onState = { [weak self] s in
+            self?.relayStatus = switch s {
+            case .connecting: "Relay: connecting…"
+            case .online: "Relay: open to players anywhere"
+            case let .offline(why): "Relay: reconnecting (\(why))"
+            case let .failed(why): "Relay: \(why)"
+            case .stopped: nil
+            }
+        }
+        r.start()
+        relayHost = r
     }
 
     var canDeal: Bool { state.phase != .playing && state.seats.contains { connected.contains($0.id) } }

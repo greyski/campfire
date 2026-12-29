@@ -35,10 +35,10 @@ struct JoinView: View {
                 if let notice = seat.notice {
                     Text(notice).foregroundStyle(.red)
                 }
-                Button("Join") {
-                    if let picked { seat.join(Room(name: picked, code: code)) }
+                Button(picked == nil && seat.canJoinFromAnywhere ? "Join from anywhere" : "Join") {
+                    seat.join(Room(name: picked ?? "", code: code))
                 }
-                .disabled(picked == nil || !Room.isValid(code) || seat.name.isEmpty)
+                .disabled((picked == nil && !seat.canJoinFromAnywhere) || !Room.isValid(code) || seat.name.isEmpty)
             }
             .navigationTitle("21")
         }
@@ -103,7 +103,7 @@ private struct LinkBar: View {
 
     private var label: String {
         switch link {
-        case .online: room
+        case .online: room.isEmpty ? "Connected" : room
         case .connecting: "Connecting to \(room)…"
         case .offline: "Offline"
         case let .refused(why): why

@@ -24,6 +24,8 @@ targets:
         product: Campfire
       - package: Campfire
         product: CampfireLAN
+      - package: Campfire
+        product: CampfireRelay
     info:
       path: Host/Info.plist
       properties:
@@ -45,6 +47,8 @@ targets:
         product: Campfire
       - package: Campfire
         product: CampfireLAN
+      - package: Campfire
+        product: CampfireRelay
     info:
       path: Player/Info.plist
       properties:

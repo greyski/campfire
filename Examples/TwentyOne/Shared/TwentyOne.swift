@@ -1,10 +1,13 @@
 import Campfire
+import Foundation
 
 /// 21 against the house, with standard dealer rules: one card up and one face
 /// down, a peek for blackjack behind an ace or ten, then draw to 17 and stand
 /// on all 17s. The host is the dealer and the only one holding the deck.
 enum TwentyOne: Game {
     static let service = "twentyone"
+    /// The relay for players off the local network, from the `-RelayURL` launch argument. Nil turns it off.
+    static var relay: URL? { UserDefaults.standard.string(forKey: "RelayURL").flatMap(URL.init(string:)) }
 
     struct Card: Codable, Hashable, Sendable {
         var rank: Int   // 1 (ace) through 13 (king)

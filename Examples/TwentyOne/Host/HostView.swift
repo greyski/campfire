@@ -5,7 +5,8 @@ struct HostView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            RoomBanner(name: table.room.name, code: table.room.code, status: table.listening)
+            RoomBanner(name: table.room.name, code: table.room.code,
+                       status: [table.listening, table.relayStatus].compactMap { $0 }.joined(separator: " · "))
             DealerHand(state: table.state)
             Divider().overlay(.white.opacity(0.3))
             SeatList(state: table.state, connected: table.connected)

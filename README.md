@@ -4,8 +4,8 @@ Swift networking for party games where one Mac hosts and everyone plays on
 their iPhone. The host holds the one true game state; phones send actions and
 stay in sync, even when they drop off and come back.
 
-**Status: early.** Game sync and local Wi-Fi work and are tested. The relay and
-no-router transports are next.
+**Status: early.** Game sync, local Wi-Fi and the relay work and are tested.
+The no-router transport is next.
 
 ## How it works
 
@@ -23,7 +23,7 @@ no-router transports are next.
 | Module | Reaches | Status |
 | --- | --- | --- |
 | `CampfireLAN` | Phones on the same Wi-Fi (Bonjour, TLS) | done |
-| Relay | Phones anywhere, through a relay (`relay/`) | planned |
+| `CampfireRelay` | Phones anywhere, through a relay (`relay/`) | done |
 | Peer-to-peer | Phones nearby with no router (MultipeerConnectivity, up to 8) | planned |
 | `MemoryChannel` | Same process: tests, or a host who also plays | done |
 
@@ -92,6 +92,26 @@ me.send(.add(2))
 The player redials on its own when the phone wakes up or Wi-Fi blips, and
 catches up from a snapshot.
 
+### Players on other networks
+
+Run the relay in `relay/` (a Cloudflare Worker; see its README), then open the
+room there too. Players far away join with just the code:
+
+```swift
+import CampfireRelay
+
+let relayHost = RelayHost(room: room, relay: relayURL)
+relayHost.onChannel = { host.attach($0) }
+relayHost.start()
+
+// On a phone: nearby, try Wi-Fi first and fall back to the relay...
+me.connect(redialing: {
+    FallbackChannel([{ LANChannel.dial(room, service: service) }, { RelayChannel.dial(room, relay: relayURL) }])
+})
+// ...or from anywhere, with only the code.
+me.connect(redialing: { RelayChannel.dial(Room(name: "", code: typedCode), relay: relayURL) })
+```
+
 ### iOS setup
 
 Local networking needs two keys in the app's Info.plist, or iOS blocks it:
@@ -122,7 +142,9 @@ Everyone plays against the dealer, all at once. The dealer follows standard
 rules: one card up and a hole card that never leaves the Mac until it's flipped,
 a peek for blackjack behind an ace or ten, then draw to 17 and stand on all 17s.
 The host auto-deals; the first simulator is yours and the rest play basic
-strategy on their own (`AUTO_ALL=1` makes them all auto-play). Rule tests:
+strategy on their own (`AUTO_ALL=1` makes them all auto-play). With
+`RELAY=ws://127.0.0.1:8787` the room also opens on a local relay, and
+`REMOTE=1` makes the simulators join through it by code alone. Rule tests:
 `xcodebuild test -scheme TwentyOneTests` in `Examples/TwentyOne`.
 
 Needs [XcodeGen](https://github.com/yonaskolb/XcodeGen). The first run asks to

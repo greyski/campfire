@@ -1,5 +1,6 @@
 import Campfire
 import CampfireLAN
+import CampfireRelay
 import SwiftUI
 import UIKit
 
@@ -31,7 +32,7 @@ final class PlayerSeat {
     private(set) var state: TwentyOne.State?
     private(set) var link = GamePlayer<TwentyOne>.Link.offline
     private(set) var notice: String?
-    /// `-PlayerName` presets it; `-JoinRoom` with `-JoinCode` joins on launch. For scripted runs.
+    /// `-PlayerName` presets it; `-JoinCode` joins on launch, through `-JoinRoom` nearby or the relay without it. For scripted runs.
     var name = UserDefaults.standard.string(forKey: "PlayerName") ?? ""
     /// Plays basic strategy on its own, for filling a table. `-AutoPlay YES` turns it on at launch.
     var autoPlay = UserDefaults.standard.bool(forKey: "AutoPlay") {
@@ -62,8 +63,8 @@ final class PlayerSeat {
         }
         browser.start()
         let args = UserDefaults.standard
-        if let room = args.string(forKey: "JoinRoom"), let code = args.string(forKey: "JoinCode"), Room.isValid(code) {
-            join(Room(name: room, code: code))
+        if let code = args.string(forKey: "JoinCode"), Room.isValid(code) {
+            join(Room(name: args.string(forKey: "JoinRoom") ?? "", code: code))
         }
     }
 
@@ -74,11 +75,24 @@ final class PlayerSeat {
         return state.phase == .playing && me.inRound && !me.stood && link == .online
     }
 
+    var canJoinFromAnywhere: Bool { TwentyOne.relay != nil }
+
+    /// A room with a name is nearby: try the local network first, then the relay.
+    /// A room known only by its code is reached through the relay.
     func join(_ room: Room) {
         self.room = room
         notice = nil
         let service = self.service
-        player.connect(redialing: { LANChannel.dial(room, service: service) })
+        guard let relay = TwentyOne.relay else {
+            return player.connect(redialing: { LANChannel.dial(room, service: service) })
+        }
+        if room.name.isEmpty {
+            player.connect(redialing: { RelayChannel.dial(room, relay: relay) })
+        } else {
+            player.connect(redialing: {
+                FallbackChannel([{ LANChannel.dial(room, service: service) }, { RelayChannel.dial(room, relay: relay) }])
+            })
+        }
     }
 
     func leave() {
