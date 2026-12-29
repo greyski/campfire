@@ -109,6 +109,18 @@ A room's 6-character code is its only secret: every connection is encrypted
 with a key derived from it, and a wrong code is refused. Codes are short so
 people can type them, which suits a living room but not anything sensitive.
 
+## Demo: 21
+
+`Examples/TwentyOne` is a game of 21 against the house. The Mac host app is the
+dealer and holds the deck; each iPhone (or simulator) is a player.
+
+```sh
+Examples/TwentyOne/run.sh 3   # host on this Mac + 3 simulators, all seated
+```
+
+Needs [XcodeGen](https://github.com/yonaskolb/XcodeGen). The first run asks to
+allow local network access for the host app.
+
 ## Develop
 
 ```sh

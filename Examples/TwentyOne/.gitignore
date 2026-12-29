@@ -1,0 +1,4 @@
+build/
+*.xcodeproj/
+Host/Info.plist
+Player/Info.plist

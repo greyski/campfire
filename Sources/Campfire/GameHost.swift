@@ -16,6 +16,7 @@ public final class GameHost<G: Game> {
     /// The number of the newest event; 0 before any.
     public private(set) var seq = 0
     public var players: [PlayerID] { seats.values.compactMap(\.player) }
+    public var onChange: (@MainActor (G.State) -> Void)?
     public var onJoin: (@MainActor (PlayerID) -> Void)?
     public var onLeave: (@MainActor (PlayerID) -> Void)?
 
@@ -48,11 +49,13 @@ public final class GameHost<G: Game> {
 
     /// Applies events the host itself decides on (timers, story beats).
     public func emit(_ events: [G.Event]) {
+        guard !events.isEmpty else { return }
         for e in events {
             seq += 1
             G.apply(e, to: &state)
             broadcast(.event(seq: seq, e))
         }
+        onChange?(state)
     }
 
     private func detach(_ key: ObjectIdentifier) {
